@@ -27,4 +27,5 @@
     <string name="permission_denied">Permission Denied.</string>
     <string name="permission_denied_twice">Permission Already Denied TWICE, Please Manually Enable.</string>
     <string name="no_songs">No Songs</string>
+    <string name="no_search_results">No matching songs</string>
 </resources>

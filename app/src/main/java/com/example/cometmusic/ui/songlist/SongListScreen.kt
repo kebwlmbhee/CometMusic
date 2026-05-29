@@ -128,9 +128,9 @@ fun SongListScreen(
     var isSearchActive by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var isBackPressedOnce by remember { mutableStateOf(false) }
+    var pendingFullListScrollIndex by remember { mutableStateOf<Int?>(null) }
 
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
 
     // Scroll to current song once on initial load (when currentMediaId first becomes non-null).
     val initialScrollDone = remember { mutableStateOf(false) }
@@ -156,16 +156,41 @@ fun SongListScreen(
     }
 
     val filteredSongs = remember(songs, searchQuery) {
-        if (searchQuery.isEmpty()) songs ?: emptyList()
-        else songs?.filter { it.title?.lowercase()?.contains(searchQuery.lowercase()) == true } ?: emptyList()
+        filterSongsByQuery(songs, searchQuery)
+    }
+
+    LaunchedEffect(isSearchActive, searchQuery, filteredSongs.size) {
+        if (isSearchActive && searchQuery.isNotBlank() && filteredSongs.isNotEmpty()) {
+            listState.scrollToItem(0)
+        }
+    }
+
+    fun closeSearchAndScrollTo(index: Int = playerViewModel.getPlayerCurrentIndex()) {
+        val songCount = songs?.size ?: 0
+        pendingFullListScrollIndex = if (songCount > 0) {
+            index.coerceIn(0, songCount - 1)
+        } else {
+            null
+        }
+        isSearchActive = false
+        searchQuery = ""
+    }
+
+    LaunchedEffect(isSearchActive, searchQuery, songs?.size, pendingFullListScrollIndex) {
+        val targetIndex = pendingFullListScrollIndex ?: return@LaunchedEffect
+        val songCount = songs?.size ?: return@LaunchedEffect
+        if (isSearchActive || searchQuery.isNotEmpty() || songCount == 0) return@LaunchedEffect
+
+        snapshotFlow { listState.layoutInfo.totalItemsCount }
+            .first { count -> count >= songCount && count > targetIndex }
+        listState.scrollToItem(targetIndex)
+        pendingFullListScrollIndex = null
     }
 
     // Back press double-tap to exit
     BackHandler {
         if (isSearchActive) {
-            isSearchActive = false
-            searchQuery = ""
-            scope.launch { listState.scrollToItem(playerViewModel.getPlayerCurrentIndex()) }
+            closeSearchAndScrollTo()
         } else if (isBackPressedOnce) {
             (context as? android.app.Activity)?.finish()
         } else {
@@ -252,9 +277,7 @@ fun SongListScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = {
-                            isSearchActive = false
-                            searchQuery = ""
-                            scope.launch { listState.scrollToItem(playerViewModel.getPlayerCurrentIndex()) }
+                            closeSearchAndScrollTo()
                         }) {
                             Icon(Icons.Default.Close, contentDescription = context.getString(R.string.toolbar_search))
                         }
@@ -328,7 +351,12 @@ fun SongListScreen(
         ) {
             if (filteredSongs.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(context.getString(R.string.no_songs))
+                    val emptyMessage = if (searchQuery.isNotBlank() && songs?.isNotEmpty() == true) {
+                        R.string.no_search_results
+                    } else {
+                        R.string.no_songs
+                    }
+                    Text(context.getString(emptyMessage))
                 }
             } else {
                 LazyColumnWithFastScroll(
@@ -342,14 +370,9 @@ fun SongListScreen(
                             song = song,
                             isCurrent = isCurrent,
                             onClick = {
-                                if (isSearchActive) {
-                                    isSearchActive = false
-                                    searchQuery = ""
-                                    scope.launch {
-                                        listState.scrollToItem(playerViewModel.getPlayerCurrentIndex())
-                                    }
-                                } else if (isCurrent) {
+                                if (isCurrent) {
                                     if (!playerViewModel.getIsPlaying()) playerViewModel.clickPlayPauseBtn()
+                                    if (isSearchActive) closeSearchAndScrollTo(song.playlistPosition)
                                     onNavigateToPlayer()
                                 } else {
                                     player?.seekTo(song.playlistPosition, 0)
@@ -359,6 +382,7 @@ fun SongListScreen(
                                     // is async (IPC) and may lag after setMediaItems+stop.
                                     playerViewModel.setCurrentSongNameFromTitle(song.title)
                                     playerViewModel.setCurrentMediaId(song.uri?.toString())
+                                    if (isSearchActive) closeSearchAndScrollTo(song.playlistPosition)
                                 }
                             }
                         )

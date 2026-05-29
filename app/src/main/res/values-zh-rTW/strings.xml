@@ -28,4 +28,5 @@
     <string name="permission_denied">授權被拒絕</string>
     <string name="permission_denied_twice">授權已被拒絕2次，請手動啟用</string>
     <string name="no_songs">沒有歌曲</string>
+    <string name="no_search_results">找不到符合的歌曲</string>
 </resources>
