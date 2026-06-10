@@ -43,6 +43,16 @@ class SongSearchTest {
     }
 
     @Test
+    fun indexedQueryUsesSameSearchRules() {
+        val searchIndex = createSongSearchIndex(songs)
+
+        assertEquals(
+            listOf(songs[1]),
+            filterSongSearchIndexByQuery(searchIndex, "stars lost")
+        )
+    }
+
+    @Test
     fun nullSongListReturnsEmptyList() {
         assertEquals(emptyList<Song>(), filterSongsByQuery(null, "blue"))
     }

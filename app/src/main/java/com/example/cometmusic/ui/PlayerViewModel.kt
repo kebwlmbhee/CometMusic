@@ -3,6 +3,7 @@ package com.example.cometmusic.ui
 import android.app.Application
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -12,35 +13,38 @@ import com.example.cometmusic.R
 import com.example.cometmusic.data.SharedData
 import com.example.cometmusic.model.Song
 import com.example.cometmusic.repository.FetchAudioFiles
+import com.example.cometmusic.ui.songlist.createSongSearchIndex
+import com.example.cometmusic.ui.songlist.filterSongSearchIndexByQuery
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @UnstableApi
-class PlayerViewModel : AndroidViewModel {
+class PlayerViewModel @JvmOverloads constructor(
+    application: Application,
+    private val sharedData: SharedData = SharedData(application.applicationContext),
+    private val searchDispatcher: CoroutineDispatcher = Dispatchers.Default
+) : AndroidViewModel(application) {
 
     companion object {
         const val PLAYER_IS_NULL =
             "The player should be initialized by calling the setPlayer() method first"
         const val SAVED_SONG_NOT_FOUND_VARIABLE_IS_NULL =
             "The savedSongNotFound variable should be initialized by calling the getSavedMediaItemIndex() method first"
-    }
-
-    private val sharedData: SharedData
-
-    // Called by viewModels() via reflection — IDE cannot see this usage.
-    @Suppress("unused")
-    constructor(application: Application) : super(application) {
-        sharedData = SharedData(application.applicationContext)
-    }
-
-    // for test
-    constructor(application: Application, sharedData: SharedData) : super(application) {
-        this.sharedData = sharedData
+        private const val SEARCH_DEBOUNCE_MS = 200L
     }
 
     private val _player = MutableStateFlow<MediaController?>(null)
@@ -52,6 +56,7 @@ class PlayerViewModel : AndroidViewModel {
     private val _currentSongName = MutableStateFlow<String?>(null)
     private val _currentMediaId = MutableStateFlow<String?>(null)
     private val _songs = MutableStateFlow<List<Song>?>(null)
+    private val _searchQuery = MutableStateFlow("")
     private val _savedSongNotFound = MutableStateFlow<Boolean?>(null)
     private val _mediaItems = MutableStateFlow<List<MediaItem>?>(null)
     private val _sessionToken = MutableStateFlow<SessionToken?>(null)
@@ -67,9 +72,39 @@ class PlayerViewModel : AndroidViewModel {
     val currentSongNameFlow: StateFlow<String?> = _currentSongName.asStateFlow()
     val currentMediaIdFlow: StateFlow<String?> = _currentMediaId.asStateFlow()
     val songsFlow: StateFlow<List<Song>?> = _songs.asStateFlow()
+    val searchQueryFlow: StateFlow<String> = _searchQuery.asStateFlow()
     val playerModeFlow: StateFlow<Int?> = _playerMode.asStateFlow()
     val sessionTokenFlow: StateFlow<SessionToken?> = _sessionToken.asStateFlow()
     val scrollToCurrentSong: SharedFlow<Unit> = _scrollToCurrentSong.asSharedFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val songSearchIndexFlow =
+        _songs.mapLatest { songs ->
+            withContext(searchDispatcher) {
+                createSongSearchIndex(songs)
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val filteredSongsFlow: StateFlow<List<Song>> =
+        combine(songSearchIndexFlow, _searchQuery) { songSearchIndex, query ->
+            songSearchIndex to query
+        }.mapLatest { (songSearchIndex, query) ->
+            if (query.isNotBlank()) {
+                delay(SEARCH_DEBOUNCE_MS)
+            }
+            withContext(searchDispatcher) {
+                filterSongSearchIndexByQuery(songSearchIndex, query)
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
 
     fun setPlayer(player: MediaController?) {
         _player.value = player

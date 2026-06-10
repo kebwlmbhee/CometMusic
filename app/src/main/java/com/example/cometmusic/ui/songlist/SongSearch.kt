@@ -6,15 +6,36 @@ import java.util.Locale
 
 private val searchWhitespace = Regex("\\s+")
 
+internal data class SongSearchIndex(
+    val song: Song,
+    val normalizedTitle: String
+)
+
+internal fun createSongSearchIndex(songs: List<Song>?): List<SongSearchIndex> =
+    songs?.map { song ->
+        SongSearchIndex(
+            song = song,
+            normalizedTitle = song.title.toSearchText()
+        )
+    } ?: emptyList()
+
 internal fun filterSongsByQuery(songs: List<Song>?, query: String): List<Song> {
     val songList = songs ?: return emptyList()
-    val searchTerms = query.toSearchTerms()
-    if (searchTerms.isEmpty()) return songList
+    return filterSongSearchIndexByQuery(createSongSearchIndex(songList), query)
+}
 
-    return songList.filter { song ->
-        val normalizedTitle = song.title.toSearchText()
-        searchTerms.all { term -> normalizedTitle.contains(term) }
-    }
+internal fun filterSongSearchIndexByQuery(
+    songSearchIndex: List<SongSearchIndex>,
+    query: String
+): List<Song> {
+    val searchTerms = query.toSearchTerms()
+    if (searchTerms.isEmpty()) return songSearchIndex.map { it.song }
+
+    return songSearchIndex
+        .filter { indexedSong ->
+            searchTerms.all { term -> indexedSong.normalizedTitle.contains(term) }
+        }
+        .map { it.song }
 }
 
 private fun String.toSearchTerms(): List<String> =

@@ -119,18 +119,20 @@ fun SongListScreen(
     val context = LocalContext.current
     val sharedData = remember { SharedData(context) }
     val songs by playerViewModel.songsFlow.collectAsStateWithLifecycle()
+    val searchQuery by playerViewModel.searchQueryFlow.collectAsStateWithLifecycle()
+    val filteredSongs by playerViewModel.filteredSongsFlow.collectAsStateWithLifecycle()
     val player by playerViewModel.playerFlow.collectAsStateWithLifecycle()
     val isPlaying by playerViewModel.isPlayingFlow.collectAsStateWithLifecycle()
     val currentSongName by playerViewModel.currentSongNameFlow.collectAsStateWithLifecycle()
     val currentMediaId by playerViewModel.currentMediaIdFlow.collectAsStateWithLifecycle()
 
-    var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var isBackPressedOnce by remember { mutableStateOf(false) }
     var pendingFullListScrollIndex by remember { mutableStateOf<Int?>(null) }
 
     val listState = rememberLazyListState()
+    val displayedSongs = if (searchQuery.isBlank()) songs.orEmpty() else filteredSongs
 
     // Scroll to current song once on initial load (when currentMediaId first becomes non-null).
     val initialScrollDone = remember { mutableStateOf(false) }
@@ -155,12 +157,8 @@ fun SongListScreen(
         }
     }
 
-    val filteredSongs = remember(songs, searchQuery) {
-        filterSongsByQuery(songs, searchQuery)
-    }
-
-    LaunchedEffect(isSearchActive, searchQuery, filteredSongs.size) {
-        if (isSearchActive && searchQuery.isNotBlank() && filteredSongs.isNotEmpty()) {
+    LaunchedEffect(isSearchActive, searchQuery, displayedSongs.size) {
+        if (isSearchActive && searchQuery.isNotBlank() && displayedSongs.isNotEmpty()) {
             listState.scrollToItem(0)
         }
     }
@@ -173,7 +171,7 @@ fun SongListScreen(
             null
         }
         isSearchActive = false
-        searchQuery = ""
+        playerViewModel.setSearchQuery("")
     }
 
     LaunchedEffect(isSearchActive, searchQuery, songs?.size, pendingFullListScrollIndex) {
@@ -261,7 +259,7 @@ fun SongListScreen(
                     title = {
                         TextField(
                             value = searchQuery,
-                            onValueChange = { searchQuery = it },
+                            onValueChange = playerViewModel::setSearchQuery,
                             placeholder = { Text(context.getString(R.string.toolbar_search)) },
                             singleLine = true,
                             colors = TextFieldDefaults.colors(
@@ -349,7 +347,7 @@ fun SongListScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (filteredSongs.isEmpty()) {
+            if (displayedSongs.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     val emptyMessage = if (searchQuery.isNotBlank() && songs?.isNotEmpty() == true) {
                         R.string.no_search_results
@@ -362,9 +360,9 @@ fun SongListScreen(
                 LazyColumnWithFastScroll(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    popupTextProvider = { index -> filteredSongs.getOrNull(index)?.title ?: "" }
+                    popupTextProvider = { index -> displayedSongs.getOrNull(index)?.title ?: "" }
                 ) {
-                    itemsIndexed(filteredSongs, key = { _, song -> song.id }) { _, song ->
+                    itemsIndexed(displayedSongs, key = { _, song -> song.id }) { _, song ->
                         val isCurrent = currentMediaId == song.uri?.toString()
                         SongListItem(
                             song = song,
