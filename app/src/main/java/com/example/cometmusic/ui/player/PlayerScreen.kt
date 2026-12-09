@@ -1,5 +1,6 @@
 package com.example.cometmusic.ui.player
 
+import androidx.compose.ui.res.stringResource
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.ui.draw.alpha
@@ -182,7 +183,7 @@ fun PlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onNavigateBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.back))
             }
         }
 
@@ -244,12 +245,18 @@ fun PlayerScreen(
                 }
                 Icon(
                     painter = modeIcon,
-                    contentDescription = "Player mode",
+                    contentDescription = stringResource(
+                        when (playerMode) {
+                            2 -> R.string.repeat_one
+                            3 -> R.string.shuffle
+                            else -> R.string.repeat_all
+                        }
+                    ),
                     modifier = Modifier.size(28.dp)
                 )
             }
             IconButton(onClick = { playerViewModel.skipToPreviousSong() }) {
-                Icon(Icons.Default.SkipPrevious, contentDescription = "Skip previous", modifier = Modifier.size(36.dp))
+                Icon(Icons.Default.SkipPrevious, contentDescription = stringResource(R.string.skip_previous), modifier = Modifier.size(36.dp))
             }
             IconButton(
                 onClick = { playerViewModel.clickPlayPauseBtn() },
@@ -257,15 +264,15 @@ fun PlayerScreen(
             ) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                     modifier = Modifier.size(40.dp)
                 )
             }
             IconButton(onClick = { playerViewModel.skipToNextSong() }) {
-                Icon(Icons.Default.SkipNext, contentDescription = "Skip next", modifier = Modifier.size(36.dp))
+                Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.skip_next), modifier = Modifier.size(36.dp))
             }
             IconButton(onClick = onNavigateBack) {
-                Icon(Icons.Default.QueueMusic, contentDescription = "Playlist", modifier = Modifier.size(28.dp))
+                Icon(Icons.Default.QueueMusic, contentDescription = stringResource(R.string.playlist), modifier = Modifier.size(28.dp))
             }
         }
     }
@@ -309,7 +316,7 @@ private fun SeekBarSection(
         ) {
             Icon(
                 imageVector = Icons.Default.Cancel,
-                contentDescription = "Drag up to cancel",
+                contentDescription = stringResource(R.string.drag_up_to_cancel),
                 tint = if (isInCancelZone) Color.Red else LightGreen,
                 modifier = Modifier.size(32.dp)
             )

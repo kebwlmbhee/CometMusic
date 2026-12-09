@@ -1,5 +1,6 @@
 package com.example.cometmusic.ui.songlist
 
+import androidx.compose.ui.res.stringResource
 import android.content.ComponentName
 import android.content.Intent
 import android.widget.Toast
@@ -539,16 +540,16 @@ private fun MiniPlayer(
             style = MaterialTheme.typography.bodyMedium
         )
         IconButton(onClick = onSkipPrev) {
-            Icon(Icons.Default.SkipPrevious, contentDescription = "Skip previous")
+            Icon(Icons.Default.SkipPrevious, contentDescription = stringResource(R.string.skip_previous))
         }
         IconButton(onClick = onPlayPause) {
             Icon(
                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play"
+                contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play)
             )
         }
         IconButton(onClick = onSkipNext) {
-            Icon(Icons.Default.SkipNext, contentDescription = "Skip next")
+            Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.skip_next))
         }
     }
 }

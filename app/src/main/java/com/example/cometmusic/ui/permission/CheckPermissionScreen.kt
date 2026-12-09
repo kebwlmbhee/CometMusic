@@ -1,5 +1,7 @@
 package com.example.cometmusic.ui.permission
 
+import com.example.cometmusic.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -59,14 +61,10 @@ fun CheckPermissionScreen(
             val deniedTimes = sharedData.deniedTimes + 1
             sharedData.deniedTimes = deniedTimes
             if (deniedTimes < 2) {
-                Toast.makeText(context, "Permission Denied.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.permission_denied, Toast.LENGTH_SHORT).show()
                 showDialog = true
             } else {
-                Toast.makeText(
-                    context,
-                    "Permission Already Denied TWICE, Please Manually Enable.",
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(context, R.string.permission_denied_twice, Toast.LENGTH_LONG).show()
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                     data = Uri.fromParts("package", context.packageName, null)
                 }
@@ -86,9 +84,10 @@ fun CheckPermissionScreen(
 
     if (showDialog) {
         val rationalMessage = if (buildVersionProvider.isTiramisuOrAbove()) {
-            "1. Allow to read and write Media.\n\n2. Allow to read Images."
+            stringResource(R.string.Tiramisu_or_above_permission_message_1) + "\n\n" +
+                stringResource(R.string.Tiramisu_or_above_permission_message_2)
         } else {
-            "Allow to read and write Media and Images."
+            stringResource(R.string.less_than_Tiramisu_permission_message)
         }
         PermissionDialog(
             message = rationalMessage,
@@ -98,7 +97,7 @@ fun CheckPermissionScreen(
             },
             onDeny = {
                 showDialog = false
-                Toast.makeText(context, "Permission Denied.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.permission_denied, Toast.LENGTH_SHORT).show()
             }
         )
     }
