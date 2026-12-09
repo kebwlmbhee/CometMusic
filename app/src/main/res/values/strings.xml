@@ -31,4 +31,12 @@
     <string name="drag_up_to_cancel">Drag up to cancel</string>
     <string name="close">Close</string>
     <string name="open_with_failed">Can\'t play this file</string>
+    <string name="sort_order">Sort</string>
+    <string name="sort_date_newest_first">Date added (newest first)</string>
+    <string name="sort_date_oldest_first">Date added (oldest first)</string>
+    <string name="sort_name_a_to_z">Name (A → Z)</string>
+    <string name="sort_name_z_to_a">Name (Z → A)</string>
+    <string name="done">Done</string>
+    <string name="all_music">All music</string>
+    <string name="song_count">Songs</string>
 </resources>

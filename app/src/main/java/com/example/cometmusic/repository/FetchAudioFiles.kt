@@ -12,6 +12,8 @@ import android.widget.Toast
 import androidx.core.net.toUri
 import com.example.cometmusic.data.SharedData
 import com.example.cometmusic.model.Song
+import java.text.Collator
+import java.util.Locale
 
 object FetchAudioFiles {
     val TAG: String = FetchAudioFiles::class.java.simpleName
@@ -154,17 +156,17 @@ object FetchAudioFiles {
 
                         // add song item to song list
                         _songs.add(song)
-
-                        // add mediaItem to list
-                        // _songs.size / targetMediaId: `songs` copies the whole list and
-                        // songMediaId reads SharedPreferences, once per row (O(n²) on big libraries).
-                        if (targetMediaId == uri.toString()) {
-                            _savedMediaItemIndex = _songs.size - 1
-                        }
                         ++playlistPosition
                     }
                 }
             }
+            // Sort first, then number: playlistPosition is the queue index and the saved-song
+            // index must point into the final order, or tapping a song plays the wrong one.
+            // toList(): sortSongs may return its input (or a view of it) and _songs is cleared next.
+            val sorted = sortSongs(_songs.toList(), sharedData.sortByName, sharedData.sortReversed)
+            _songs.clear()
+            sorted.mapIndexedTo(_songs) { i, song -> song.copy(playlistPosition = i) }
+            _savedMediaItemIndex = _songs.indexOfFirst { it.uri.toString() == targetMediaId }
         } catch (e: Exception) {
             // show Exception
             Log.e(TAG, "Error fetching songs: " + e.message, e)
@@ -178,6 +180,24 @@ object FetchAudioFiles {
             }
             e.printStackTrace()
         }
+    }
+
+    /**
+     * [songs] arrive in SQL order (date added, newest first). Name sort uses a locale Collator
+     * (stroke order for Traditional Chinese) instead of SQL ORDER BY, which compares code points.
+     * Both sorts are stable, so equal names keep the date order and every scan matches.
+     */
+    internal fun sortSongs(
+        songs: List<Song>,
+        byName: Boolean,
+        reversed: Boolean,
+        locale: Locale = Locale.getDefault()
+    ): List<Song> {
+        val ordered = if (byName) {
+            val collator = Collator.getInstance(locale)
+            songs.sortedWith(compareBy(collator) { it.title.orEmpty() })
+        } else songs
+        return if (reversed) ordered.asReversed() else ordered
     }
 
     private fun isDataPathInSDCard(dataPath: String): Boolean {
