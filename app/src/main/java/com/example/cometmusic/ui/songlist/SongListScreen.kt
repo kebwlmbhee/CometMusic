@@ -750,7 +750,9 @@ private fun LazyColumnWithFastScroll(
                         }
                         .widthIn(max = 200.dp)
                         .wrapContentSize(),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    // Same green as the dragging thumb so the label stands apart from list titles.
+                    color = LightGreen,
+                    contentColor = Color.Black,
                     shape = RoundedCornerShape(4.dp),
                     shadowElevation = 4.dp
                 ) {
