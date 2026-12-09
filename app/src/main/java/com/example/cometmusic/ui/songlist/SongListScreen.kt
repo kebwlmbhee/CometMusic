@@ -586,6 +586,8 @@ private fun SongListItem(
             AsyncImage(
                 model = song.artworkUrl,
                 contentDescription = null,
+                // Same icon while loading as on failure, so fast scrolling never shows a blank slot.
+                placeholder = painterResource(R.drawable.ic_music_artwork),
                 error = painterResource(R.drawable.ic_music_artwork),
                 modifier = Modifier
                     .size(48.dp)

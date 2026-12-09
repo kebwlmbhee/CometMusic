@@ -11,6 +11,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.net.toUri
 import com.example.cometmusic.data.SharedData
+import com.example.cometmusic.songsWithoutArtwork
 import com.example.cometmusic.model.Song
 import java.text.Collator
 import java.util.Locale
@@ -44,6 +45,8 @@ object FetchAudioFiles {
         _savedMediaItemIndex = -1
 
         _songs.clear()
+        // A rescan follows library changes (e.g. a tag edit), so let covers be checked again.
+        songsWithoutArtwork.clear()
 
         val selectedFolderUri: Uri? = sharedData.chooseDir?.toUri()
         val targetMediaId = sharedData.songMediaId
@@ -58,7 +61,6 @@ object FetchAudioFiles {
             MediaStore.Audio.Media.DISPLAY_NAME,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.SIZE,
-            MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.RELATIVE_PATH,
             MediaStore.Audio.Media.DATA
         )
@@ -108,7 +110,6 @@ object FetchAudioFiles {
                     val nameColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
                     val durationColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                     val sizeColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
-                    val albumColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                     val dataColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
 
                     var playlistPosition = 0
@@ -120,7 +121,6 @@ object FetchAudioFiles {
                         var name = it.getString(nameColumn)
                         val duration = it.getInt(durationColumn).toLong()
                         val size = it.getInt(sizeColumn)
-                        val albumId = it.getLong(albumColumn)
                         val data = it.getString(dataColumn)
 
                         // check if user choose is sdcard or storage,
@@ -135,12 +135,6 @@ object FetchAudioFiles {
                                 id
                             )
 
-                        // album artwork uri
-                        val albumArtworkUri = ContentUris.withAppendedId(
-                            "content://media/external/audio/albumart".toUri(),
-                            albumId
-                        )
-
                         // remove file extension like .mp3 from the song
                         name = name.substringBeforeLast(".", name)
                         // song item
@@ -149,7 +143,8 @@ object FetchAudioFiles {
                                 id,
                                 name,
                                 uri,
-                                albumArtworkUri,
+                                // Cover is read from the song file itself (CometMusicApp's AudioArtworkFetcher).
+                                uri,
                                 size,
                                 duration
                             )
