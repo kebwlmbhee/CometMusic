@@ -123,7 +123,7 @@ fun PlayerScreen(
                 }
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                Toast.makeText(context, error.toString(), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.open_with_failed, Toast.LENGTH_SHORT).show()
             }
         }
         player?.addListener(listener)

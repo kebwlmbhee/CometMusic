@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -119,6 +120,20 @@ class PlaybackService : MediaSessionService() {
 
     private fun addPlayerListener() {
         player.addListener(object : Player.Listener {
+            // A song deleted before the library observer caught it: skip to the next one instead
+            // of stopping. Capped so a queue where every file is gone can't loop forever.
+            private var consecutiveErrors = 0
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (++consecutiveErrors > player.mediaItemCount || !player.hasNextMediaItem()) return
+                player.seekToNextMediaItem()
+                player.prepare()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) consecutiveErrors = 0
+            }
+
             override fun onRepeatModeChanged(repeatMode: Int) {
                 super.onRepeatModeChanged(repeatMode)
                 updateCommandButtons()
@@ -284,6 +299,19 @@ class PlaybackService : MediaSessionService() {
                 updateMediaSessionCustomLayout()
             }
         }
+
+        // Items from the controller carry only the song URI as mediaId; give them a playable URI.
+        // Without this override media3 rejects addMediaItem() (used when the music library
+        // gains a song while the app is open), and the session's queue silently falls out of
+        // sync with the app's song list.
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>
+        ): ListenableFuture<MutableList<MediaItem>> =
+            Futures.immediateFuture(
+                mediaItems.mapTo(ArrayList()) { it.buildUpon().setUri(it.mediaId).build() }
+            )
 
         override fun onSetMediaItems(
             mediaSession: MediaSession,
