@@ -85,6 +85,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private val _isPlaying = MutableStateFlow(false)
     // Emits a signal to scroll the song list to the current item (e.g., on app foreground).
     private val _scrollToCurrentSong = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _scrollToTop = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     // Exposed StateFlows for Compose UI
     val playerFlow: StateFlow<MediaController?> = _player.asStateFlow()
@@ -98,6 +99,8 @@ class PlayerViewModel @JvmOverloads constructor(
     val playerModeFlow: StateFlow<Int?> = _playerMode.asStateFlow()
     val sessionTokenFlow: StateFlow<SessionToken?> = _sessionToken.asStateFlow()
     val scrollToCurrentSong: SharedFlow<Unit> = _scrollToCurrentSong.asSharedFlow()
+    /** After a sort change the list shows the start of the new order, like most apps. */
+    val scrollToTop: SharedFlow<Unit> = _scrollToTop.asSharedFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val songSearchIndexFlow =
@@ -371,7 +374,7 @@ class PlayerViewModel @JvmOverloads constructor(
             libraryRefreshJob?.cancel()
             libraryRefreshJob = viewModelScope.launch {
                 delay(LIBRARY_CHANGE_DEBOUNCE_MS)
-                refreshSongsAfterLibraryChange()
+                rescanAndSyncQueue()
             }
         }
     }
@@ -383,7 +386,18 @@ class PlayerViewModel @JvmOverloads constructor(
         )
     }
 
-    private suspend fun refreshSongsAfterLibraryChange() = loadSongsMutex.withLock {
+    /** Saves the sort choice, re-sorts the list and rebuilds the queue around the current song. */
+    fun setSortOrder(byName: Boolean, reversed: Boolean) {
+        sharedData.sortByName = byName
+        sharedData.sortReversed = reversed
+        viewModelScope.launch {
+            rescanAndSyncQueue()
+            _scrollToTop.tryEmit(Unit)
+        }
+    }
+
+    // Library changes and sort changes: rescan, then patch or rebuild the queue to match.
+    private suspend fun rescanAndSyncQueue() = loadSongsMutex.withLock {
         // null = first load or folder reload in progress; that path loads the fresh list itself.
         val old = _songs.value ?: return@withLock
         val new = scanSongs()

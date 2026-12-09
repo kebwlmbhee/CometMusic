@@ -1,5 +1,11 @@
 package com.example.cometmusic.ui.songlist
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.ui.res.stringResource
 import android.content.ComponentName
 import android.content.Intent
@@ -133,6 +139,7 @@ fun SongListScreen(
 
     var isSearchActive by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showSortDialog by remember { mutableStateOf(false) }
     var isBackPressedOnce by remember { mutableStateOf(false) }
     var pendingFullListScrollIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -156,18 +163,32 @@ fun SongListScreen(
         initialScrollDone.value = true
     }
 
-    // Scroll to current song on explicit request (e.g., notification tap → onResume).
+    // Scroll requests: current song (notification tap → onResume, folder reload) or top of the
+    // list (sort change). The request is only recorded here; the scroll runs in the effect
+    // below, keyed on `songs`, so it happens after the LazyColumn has the new list. Scrolling
+    // straight from the collector raced a re-sort: it scrolled the old order, then LazyColumn
+    // kept that (wrong) item on screen by key once the new order arrived.
+    // Holds how to compute the target index; null = nothing pending.
+    var pendingScrollTarget by remember { mutableStateOf<(() -> Int)?>(null) }
     LaunchedEffect(Unit) {
-        playerViewModel.scrollToCurrentSong.collect {
-            playerViewModel.songsFlow.first { it != null }
-            val targetIndex = playerViewModel.getPlayerCurrentIndex()
-            // Wait for Compose to recompose the LazyColumn with enough items.
-            // Without this, scrollToItem(targetIndex) may run while the list still has the
-            // old (smaller) song count and the index gets clamped to the old last item.
-            snapshotFlow { listState.layoutInfo.totalItemsCount }
-                .first { count -> count > targetIndex }
-            listState.scrollToItem(targetIndex)
+        launch {
+            playerViewModel.scrollToCurrentSong.collect {
+                pendingScrollTarget = { playerViewModel.getPlayerCurrentIndex() }
+            }
         }
+        playerViewModel.scrollToTop.collect { pendingScrollTarget = { 0 } }
+    }
+    LaunchedEffect(pendingScrollTarget, songs) {
+        // songs == null: still loading; this re-runs when the list arrives.
+        val target = pendingScrollTarget ?: return@LaunchedEffect
+        if (songs == null) return@LaunchedEffect
+        val targetIndex = target()
+        // Without this, scrollToItem(targetIndex) may run while the list still has the
+        // old (smaller) song count and the index gets clamped to the old last item.
+        snapshotFlow { listState.layoutInfo.totalItemsCount }
+            .first { count -> count > targetIndex }
+        listState.scrollToItem(targetIndex)
+        pendingScrollTarget = null
     }
 
     LaunchedEffect(isSearchActive, searchQuery, displayedSongs.size) {
@@ -276,6 +297,15 @@ fun SongListScreen(
         }
     }
 
+    if (showSortDialog) {
+        SortOrderDialog(
+            initialByName = sharedData.sortByName,
+            initialReversed = sharedData.sortReversed,
+            onChange = { byName, reversed -> playerViewModel.setSortOrder(byName, reversed) },
+            onDismiss = { showSortDialog = false }
+        )
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -350,6 +380,14 @@ fun SongListScreen(
                                         sharedData.chooseDir = null
                                         reloadFolder(playerViewModel, sharedData)
                                     }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.sort_order)) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    showSortDialog = true
                                 }
                             )
                         }
@@ -445,6 +483,60 @@ fun SongListScreen(
             }
         }
     }
+}
+
+/**
+ * Four fixed orders with the direction written out, so nothing has to be inferred from an arrow.
+ * Each maps to the two saved flags: (byName, reversed). Picking one applies it right away;
+ * "Done" just closes the dialog.
+ */
+@Composable
+private fun SortOrderDialog(
+    initialByName: Boolean,
+    initialReversed: Boolean,
+    onChange: (byName: Boolean, reversed: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selected by remember { mutableStateOf(initialByName to initialReversed) }
+    val options = listOf(
+        (false to false) to R.string.sort_date_newest_first,
+        (false to true) to R.string.sort_date_oldest_first,
+        (true to false) to R.string.sort_name_a_to_z,
+        (true to true) to R.string.sort_name_z_to_a,
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.sort_order)) },
+        text = {
+            Column {
+                options.forEach { (order, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = selected == order,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    if (selected != order) {
+                                        selected = order
+                                        onChange(order.first, order.second)
+                                    }
+                                }
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = selected == order, onClick = null)
+                        Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+        }
+    )
 }
 
 @Composable

@@ -32,4 +32,10 @@
     <string name="drag_up_to_cancel">向上拖曳以取消</string>
     <string name="close">關閉</string>
     <string name="open_with_failed">無法播放這個檔案</string>
+    <string name="sort_order">排序方式</string>
+    <string name="sort_date_newest_first">加入時間（新 → 舊）</string>
+    <string name="sort_date_oldest_first">加入時間（舊 → 新）</string>
+    <string name="sort_name_a_to_z">名稱（A → Z）</string>
+    <string name="sort_name_z_to_a">名稱（Z → A）</string>
+    <string name="done">完成</string>
 </resources>

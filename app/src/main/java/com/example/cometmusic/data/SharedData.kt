@@ -12,6 +12,8 @@ class SharedData(val context: Context) {
         private const val SONG_ID_KEY = "SongId"
         private const val SONG_POSITION_KEY = "SongPosition"
         private const val PLAYER_MODE_KEY = "PlayerMode"
+        private const val SORT_BY_NAME_KEY = "SortByName"
+        private const val SORT_REVERSED_KEY = "SortReversed"
     }
 
     private val prefs: SharedPreferences =
@@ -36,4 +38,13 @@ class SharedData(val context: Context) {
     var playerMode: Int
         get() = prefs.getInt(PLAYER_MODE_KEY, 1)
         set(value) = prefs.edit { putInt(PLAYER_MODE_KEY, value) }
+
+    /** false = by date added (default), true = by name. */
+    var sortByName: Boolean
+        get() = prefs.getBoolean(SORT_BY_NAME_KEY, false)
+        set(value) = prefs.edit { putBoolean(SORT_BY_NAME_KEY, value) }
+
+    var sortReversed: Boolean
+        get() = prefs.getBoolean(SORT_REVERSED_KEY, false)
+        set(value) = prefs.edit { putBoolean(SORT_REVERSED_KEY, value) }
 }
