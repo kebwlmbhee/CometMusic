@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -559,11 +560,12 @@ private fun fetchAndSetupSongs(
     playerViewModel: PlayerViewModel,
     sharedData: SharedData,
     forceSetMediaItems: Boolean = false
-) {
-    if (playerViewModel.songsFlow.value == null) {
-        playerViewModel.getSongs()
-    }
-    val songs = playerViewModel.songsFlow.value ?: return
+) = playerViewModel.viewModelScope.launch {
+    // viewModelScope, not the composable's scope: on cold start the first SongListScreen is
+    // disposed within ~100 ms and its scope would cancel the scan halfway.
+    // forceSetMediaItems is only true on folder changes, which also need a real rescan.
+    playerViewModel.loadSongs(force = forceSetMediaItems)
+    val songs = playerViewModel.songsFlow.value ?: return@launch
     val savedIndex = playerViewModel.getSavedMediaItemIndex()
 
     val mediaItems = songs.map { song ->

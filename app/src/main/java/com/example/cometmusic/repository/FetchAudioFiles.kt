@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
@@ -33,6 +35,9 @@ object FetchAudioFiles {
     // not just the -1 it was initialised to.
     val savedMediaItemIndex get() = _savedMediaItemIndex
 
+    // Runs on a background thread (PlayerViewModel.loadSongs). Synchronized because the
+    // legacy getSongs() path can still call it on the main thread while a load is running.
+    @Synchronized
     fun fetchSongs() {
         _savedMediaItemIndex = -1
 
@@ -149,8 +154,10 @@ object FetchAudioFiles {
                         _songs.add(song)
 
                         // add mediaItem to list
-                        if (sharedData.songMediaId == uri.toString()) {
-                            _savedMediaItemIndex = songs.size - 1
+                        // _songs.size / targetMediaId: `songs` copies the whole list and
+                        // songMediaId reads SharedPreferences, once per row (O(n²) on big libraries).
+                        if (targetMediaId == uri.toString()) {
+                            _savedMediaItemIndex = _songs.size - 1
                         }
                         ++playlistPosition
                     }
@@ -159,11 +166,14 @@ object FetchAudioFiles {
         } catch (e: Exception) {
             // show Exception
             Log.e(TAG, "Error fetching songs: " + e.message, e)
-            Toast.makeText(
-                appContext,
-                "Failed to fetch songs: " + e.message,
-                Toast.LENGTH_SHORT
-            ).show()
+            // Toast must be shown on the main thread; this runs on a background thread.
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(
+                    appContext,
+                    "Failed to fetch songs: " + e.message,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
             e.printStackTrace()
         }
     }
