@@ -1,5 +1,7 @@
 package com.example.cometmusic.ui.songlist
 
+import androidx.core.net.toUri
+import android.net.Uri
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.TextButton
@@ -345,11 +347,33 @@ fun SongListScreen(
             } else {
                 TopAppBar(
                     title = {
-                        val count = songs?.size ?: 0
-                        Text(
-                            text = if (count > 0) "CometMusic - $count" else "CometMusic",
-                            style = MaterialTheme.typography.titleLarge
-                        )
+                        // Current folder + song count instead of the app name. Re-read on every
+                        // recomposition; a folder change reloads `songs`, which recomposes this.
+                        val folderName = sharedData.chooseDir?.let(::folderDisplayName)
+                            ?: stringResource(R.string.all_music)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(24.dp))
+                            Text(
+                                text = folderName,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                // fill = false: a long folder name ellipsizes but the count stays visible.
+                                modifier = Modifier.padding(start = 8.dp).weight(1f, fill = false)
+                            )
+                            songs?.let {
+                                Icon(
+                                    Icons.Default.Audiotrack,
+                                    contentDescription = stringResource(R.string.song_count),
+                                    modifier = Modifier.padding(start = 16.dp).size(24.dp)
+                                )
+                                Text(
+                                    text = it.size.toString(),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    modifier = Modifier.padding(start = 4.dp)
+                                )
+                            }
+                        }
                     },
                     actions = {
                         IconButton(onClick = { isSearchActive = true }) {
@@ -685,6 +709,13 @@ private fun fetchAndSetupSongs(
 
     val mode = playerViewModel.getPlayerMode().value ?: 1
     playerViewModel.setPlayerMode(mode)
+}
+
+/** "content://…/tree/9C33-6BBD%3AMusic%2Fpop" → "pop"; the volume root falls back to the volume id. */
+private fun folderDisplayName(treeUri: String): String {
+    val docId = Uri.decode(treeUri.toUri().lastPathSegment ?: return treeUri)
+    val path = docId.substringAfter(':', docId)
+    return path.substringAfterLast('/').ifBlank { docId.substringBefore(':') }
 }
 
 @UnstableApi

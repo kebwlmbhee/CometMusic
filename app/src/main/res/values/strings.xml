@@ -37,4 +37,6 @@
     <string name="sort_name_a_to_z">Name (A → Z)</string>
     <string name="sort_name_z_to_a">Name (Z → A)</string>
     <string name="done">Done</string>
+    <string name="all_music">All music</string>
+    <string name="song_count">Songs</string>
 </resources>
