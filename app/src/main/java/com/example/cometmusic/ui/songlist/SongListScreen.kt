@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -71,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,6 +106,7 @@ import com.example.cometmusic.ui.theme.Gray
 import com.example.cometmusic.ui.theme.LightGreen
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 import java.util.Locale
@@ -134,13 +137,21 @@ fun SongListScreen(
     val listState = rememberLazyListState()
     val displayedSongs = if (searchQuery.isBlank()) songs.orEmpty() else filteredSongs
 
-    // Scroll to current song once on initial load (when currentMediaId first becomes non-null).
-    val initialScrollDone = remember { mutableStateOf(false) }
-    LaunchedEffect(currentMediaId) {
-        if (!initialScrollDone.value && currentMediaId != null) {
-            listState.scrollToItem(playerViewModel.getPlayerCurrentIndex())
-            initialScrollDone.value = true
+    // Scroll to the saved (current) song once on initial load. The loading spinner covers the
+    // list until this is done, so the user never sees the list jump from the top.
+    // Saveable: coming back from PlayerScreen should not show the spinner again.
+    val initialScrollDone = rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val loaded = snapshotFlow { songs }.first { it != null }.orEmpty()
+        if (loaded.isNotEmpty()) {
+            // ponytail: 1 s cap so a player that never reports a current item can't leave the
+            // spinner up forever; the list then simply opens at the player's index (or the top).
+            withTimeoutOrNull(1_000) { snapshotFlow { currentMediaId }.first { it != null } }
+            val targetIndex = playerViewModel.getPlayerCurrentIndex().coerceIn(0, loaded.size - 1)
+            snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > targetIndex }
+            listState.scrollToItem(targetIndex)
         }
+        initialScrollDone.value = true
     }
 
     // Scroll to current song on explicit request (e.g., notification tap → onResume).
@@ -362,7 +373,9 @@ fun SongListScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (displayedSongs.isEmpty()) {
+            if (songs == null) {
+                // Nothing to show yet; the loading overlay below covers this.
+            } else if (displayedSongs.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     val emptyMessage = if (searchQuery.isNotBlank() && songs?.isNotEmpty() == true) {
                         R.string.no_search_results
@@ -405,6 +418,20 @@ fun SongListScreen(
                             }
                         )
                     }
+                }
+            }
+
+            // songs stays null until the controller connects and the scan finishes (also during
+            // a folder reload). On first load the list stays composed underneath so it can be
+            // scrolled to the saved song before it is revealed.
+            if (songs == null || !initialScrollDone.value) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
                 }
             }
         }
