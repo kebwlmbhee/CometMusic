@@ -2,11 +2,10 @@ package com.example.cometmusic.ui.songlist
 
 import androidx.core.net.toUri
 import android.net.Uri
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.ui.res.stringResource
 import android.content.ComponentName
@@ -511,8 +510,8 @@ fun SongListScreen(
 
 /**
  * Four fixed orders with the direction written out, so nothing has to be inferred from an arrow.
- * Each maps to the two saved flags: (byName, reversed). Picking one applies it right away;
- * "Done" just closes the dialog.
+ * Each maps to the two saved flags: (byName, reversed). Tapping one applies it right away;
+ * the selected one is filled with the dark primary color, the rest stay light.
  */
 @Composable
 private fun SortOrderDialog(
@@ -531,35 +530,59 @@ private fun SortOrderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(stringResource(R.string.sort_order)) },
         text = {
-            Column {
+            // ponytail: one grouped block, no dividers; selected row uses the inverted neutral (onSurface) instead of the red primary
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+                    .padding(4.dp)
+            ) {
                 options.forEach { (order, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = selected == order,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    if (selected != order) {
-                                        selected = order
-                                        onChange(order.first, order.second)
-                                    }
-                                }
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    val isSelected = selected == order
+                    val bg by animateColorAsState(
+                        if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                        label = "sortBg"
+                    )
+                    val fg by animateColorAsState(
+                        if (isSelected) MaterialTheme.colorScheme.surface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        label = "sortFg"
+                    )
+                    Surface(
+                        selected = isSelected,
+                        onClick = {
+                            if (!isSelected) {
+                                selected = order
+                                onChange(order.first, order.second)
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = bg,
+                        contentColor = fg,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        RadioButton(selected = selected == order, onClick = null)
-                        Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(label),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isSelected) {
+                                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        }
                     }
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
-        }
+        confirmButton = {}
     )
 }
 

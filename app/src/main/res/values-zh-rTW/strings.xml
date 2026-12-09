@@ -37,7 +37,6 @@
     <string name="sort_date_oldest_first">加入時間（舊 → 新）</string>
     <string name="sort_name_a_to_z">名稱（A → Z）</string>
     <string name="sort_name_z_to_a">名稱（Z → A）</string>
-    <string name="done">完成</string>
     <string name="all_music">全部音樂</string>
     <string name="song_count">歌曲數</string>
 </resources>
