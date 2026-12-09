@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import com.example.cometmusic.R
 import com.example.cometmusic.data.SharedData
 import com.example.cometmusic.model.Song
@@ -48,6 +49,9 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private val _player = MutableStateFlow<MediaController?>(null)
+
+    /** The one controller connection for this ViewModel, set as soon as building starts. */
+    var controllerFuture: ListenableFuture<MediaController>? = null
     private val _playerMode = MutableStateFlow<Int?>(null)
     private val _currentSecond = MutableStateFlow(-1)
     private val _durationSecond = MutableStateFlow(100)
@@ -390,6 +394,8 @@ class PlayerViewModel @JvmOverloads constructor(
 
     public override fun onCleared() {
         saveCurrentSongStatus()
+        // releaseFuture also covers a controller that is still connecting.
+        controllerFuture?.let { MediaController.releaseFuture(it) }
         super.onCleared()
     }
 }

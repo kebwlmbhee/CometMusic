@@ -203,12 +203,27 @@ fun SongListScreen(
 
     // Initialize player/session and fetch songs
     LaunchedEffect(Unit) {
+        // This effect runs again on cold start (twice within ~100 ms) and on every return from
+        // PlayerScreen. Build the controller only once; a second build leaks a binding that
+        // keeps PlaybackService alive after it is closed.
+        val existing = playerViewModel.controllerFuture
+        if (existing != null) {
+            // Still connecting: the first run's listener will fetch songs.
+            if (existing.isDone) fetchAndSetupSongs(playerViewModel, sharedData)
+            return@LaunchedEffect
+        }
+
         val sessionToken = playerViewModel.sessionTokenFlow.value
             ?: SessionToken(context, ComponentName(context, PlaybackService::class.java)).also {
                 playerViewModel.setSessionToken(it)
             }
 
-        val future = MediaController.Builder(context, sessionToken).buildAsync()
+        // Bind with the application context: the controller lives in the ViewModel and is
+        // released in onCleared(). Binding with the Activity makes the system force-unbind on
+        // Activity destroy, and media3's later unbindService() then crashes with
+        // "Service not registered".
+        val future = MediaController.Builder(context.applicationContext, sessionToken).buildAsync()
+        playerViewModel.controllerFuture = future
         future.addListener({
             try {
                 val mediaController = future.get()
