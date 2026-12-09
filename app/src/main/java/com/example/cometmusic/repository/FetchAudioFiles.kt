@@ -1,0 +1,174 @@
+package com.example.cometmusic.repository
+
+import android.app.Application
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.provider.MediaStore
+import android.util.Log
+import android.widget.Toast
+import androidx.core.net.toUri
+import com.example.cometmusic.data.SharedData
+import com.example.cometmusic.model.Song
+
+object FetchAudioFiles {
+    val TAG: String = FetchAudioFiles::class.java.simpleName
+
+    private lateinit var appContext: Context
+    private val sharedData by lazy { SharedData(appContext!!) }
+
+    fun init(application: Application) {
+        if (!::appContext.isInitialized) {
+            appContext = application.applicationContext
+        }
+    }
+
+    private val _songs = mutableListOf<Song>()
+    // Return an immutable snapshot each time so callers don't hold a reference to the
+    // internal mutable list (which would cause Compose LazyColumn to crash if the list
+    // is mutated while the key-index map is being built).
+    val songs: List<Song> get() = _songs.toList()
+    private var _savedMediaItemIndex = -1
+    // Use a computed property so the value reflects the latest fetchSongs() result,
+    // not just the -1 it was initialised to.
+    val savedMediaItemIndex get() = _savedMediaItemIndex
+
+    fun fetchSongs() {
+        _savedMediaItemIndex = -1
+
+        _songs.clear()
+
+        val selectedFolderUri: Uri? = sharedData.chooseDir?.toUri()
+        val targetMediaId = sharedData.songMediaId
+
+        sharedData.deniedTimes = 0
+        val mediaStoreUri =
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+
+        // define projection
+        val projection: Array<String> = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.SIZE,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.RELATIVE_PATH,
+            MediaStore.Audio.Media.DATA
+        )
+
+        var selection: String? = null
+        var selectionArgs: Array<String>? = null
+        var isScopeInSDCard = false
+
+        selectedFolderUri?.let {
+            // only music, music file is non-zero
+            selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+
+            // convert URL encoded to String
+            val decodedPath = Uri.decode(it.lastPathSegment)
+
+            // only keep the path user selected
+            val colonIndex = decodedPath.lastIndexOf(":")
+            var removeColonPath = decodedPath
+            if (colonIndex != -1) {
+                isScopeInSDCard = decodedPath.take(colonIndex) != "primary"
+                removeColonPath = decodedPath.substring(colonIndex + 1)
+            }
+
+            // add RELATIVE_PATH condition，find match path
+            // can not distinguish sdcard or storage
+            selection = "$selection AND ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"
+            // Avoid crash when "'" in the folder
+            selectionArgs = arrayOf("$removeColonPath/%")
+        }
+        // order
+        val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+
+        // get the songs
+        try {
+            appContext.contentResolver.query(
+                mediaStoreUri,
+                projection,
+                selection,
+                selectionArgs,
+                sortOrder
+            )?.use { cursor ->
+                // cache cursor indices
+                cursor.let {
+                    val idColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val nameColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                    val durationColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                    val sizeColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
+                    val albumColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                    val dataColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+
+                    var playlistPosition = 0
+                    // clear the previous loaded before adding loading again
+                    while (it.moveToNext()) {
+                        // get the values of a column for a given audio file
+
+                        val id = it.getLong(idColumn)
+                        var name = it.getString(nameColumn)
+                        val duration = it.getInt(durationColumn).toLong()
+                        val size = it.getInt(sizeColumn)
+                        val albumId = it.getLong(albumColumn)
+                        val data = it.getString(dataColumn)
+
+                        // check if user choose is sdcard or storage,
+                        // and match the correct path
+                        if (selectedFolderUri != null &&
+                            isDataPathInSDCard(data) != isScopeInSDCard) continue
+
+                        // song uri
+                        val uri =
+                            ContentUris.withAppendedId(
+                                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                                id
+                            )
+
+                        // album artwork uri
+                        val albumArtworkUri = ContentUris.withAppendedId(
+                            "content://media/external/audio/albumart".toUri(),
+                            albumId
+                        )
+
+                        // remove file extension like .mp3 from the song
+                        name = name.substringBeforeLast(".", name)
+                        // song item
+                        val song =
+                            Song(playlistPosition,
+                                id,
+                                name,
+                                uri,
+                                albumArtworkUri,
+                                size,
+                                duration
+                            )
+
+                        // add song item to song list
+                        _songs.add(song)
+
+                        // add mediaItem to list
+                        if (sharedData.songMediaId == uri.toString()) {
+                            _savedMediaItemIndex = songs.size - 1
+                        }
+                        ++playlistPosition
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // show Exception
+            Log.e(TAG, "Error fetching songs: " + e.message, e)
+            Toast.makeText(
+                appContext,
+                "Failed to fetch songs: " + e.message,
+                Toast.LENGTH_SHORT
+            ).show()
+            e.printStackTrace()
+        }
+    }
+
+    private fun isDataPathInSDCard(dataPath: String): Boolean {
+        return !dataPath.contains("emulated")
+    }
+}
