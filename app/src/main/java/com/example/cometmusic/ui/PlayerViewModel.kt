@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -328,6 +330,20 @@ class PlayerViewModel @JvmOverloads constructor(
             _songs.value = FetchAudioFiles.songs
         }
         return _songs
+    }
+
+    private val loadSongsMutex = Mutex()
+
+    /**
+     * Scans songs on a background thread. One load at a time; [force] rescans even if songs are
+     * already loaded (folder change), so a reload tapped during the first load isn't skipped.
+     */
+    suspend fun loadSongs(force: Boolean = false) = loadSongsMutex.withLock {
+        if (!force && _songs.value != null) return@withLock
+        _songs.value = withContext(Dispatchers.IO) {
+            FetchAudioFiles.fetchSongs()
+            FetchAudioFiles.songs
+        }
     }
 
     fun setSongs(songs: List<Song>?) {
