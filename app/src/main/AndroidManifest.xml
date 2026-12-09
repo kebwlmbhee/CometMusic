@@ -51,6 +51,22 @@
             </intent-filter>
         </activity>
 
+        <!-- "Open with…" for audio files: a small standalone player that never touches the
+             main queue. excludeFromRecents + empty taskAffinity keep it out of the app's task. -->
+        <activity
+            android:name=".ui.openwith.OpenWithActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.CometMusic.OpenWith">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
+
     </application>
 
 </manifest>

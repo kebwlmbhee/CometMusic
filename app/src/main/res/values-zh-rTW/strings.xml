@@ -30,4 +30,6 @@
     <string name="play">播放</string>
     <string name="playlist">播放清單</string>
     <string name="drag_up_to_cancel">向上拖曳以取消</string>
+    <string name="close">關閉</string>
+    <string name="open_with_failed">無法播放這個檔案</string>
 </resources>

@@ -29,4 +29,6 @@
     <string name="play">Play</string>
     <string name="playlist">Playlist</string>
     <string name="drag_up_to_cancel">Drag up to cancel</string>
+    <string name="close">Close</string>
+    <string name="open_with_failed">Can\'t play this file</string>
 </resources>
