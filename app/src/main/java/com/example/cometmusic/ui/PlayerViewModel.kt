@@ -1,10 +1,15 @@
 package com.example.cometmusic.ui
 
 import android.app.Application
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -19,6 +24,8 @@ import com.example.cometmusic.ui.songlist.filterSongSearchIndexByQuery
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,6 +42,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+/** Queue item for a song; mediaId is the song URI so queue and song list can be matched. */
+internal fun Song.toMediaItem(): MediaItem =
+    MediaItem.Builder()
+        .setMediaId(uri.toString())
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+        .build()
+
 @UnstableApi
 class PlayerViewModel @JvmOverloads constructor(
     application: Application,
@@ -48,6 +62,8 @@ class PlayerViewModel @JvmOverloads constructor(
         const val SAVED_SONG_NOT_FOUND_VARIABLE_IS_NULL =
             "The savedSongNotFound variable should be initialized by calling the getSavedMediaItemIndex() method first"
         private const val SEARCH_DEBOUNCE_MS = 200L
+        // MediaStore fires several notifications per delete/copy; rescan once they settle.
+        private const val LIBRARY_CHANGE_DEBOUNCE_MS = 1_000L
     }
 
     private val _player = MutableStateFlow<MediaController?>(null)
@@ -340,9 +356,70 @@ class PlayerViewModel @JvmOverloads constructor(
      */
     suspend fun loadSongs(force: Boolean = false) = loadSongsMutex.withLock {
         if (!force && _songs.value != null) return@withLock
-        _songs.value = withContext(Dispatchers.IO) {
-            FetchAudioFiles.fetchSongs()
-            FetchAudioFiles.songs
+        _songs.value = scanSongs()
+    }
+
+    private suspend fun scanSongs(): List<Song> = withContext(Dispatchers.IO) {
+        FetchAudioFiles.fetchSongs()
+        FetchAudioFiles.songs
+    }
+
+    // Songs deleted or added by other apps (file manager, downloads) while CometMusic is alive.
+    private var libraryRefreshJob: Job? = null
+    private val libraryObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            libraryRefreshJob?.cancel()
+            libraryRefreshJob = viewModelScope.launch {
+                delay(LIBRARY_CHANGE_DEBOUNCE_MS)
+                refreshSongsAfterLibraryChange()
+            }
+        }
+    }
+
+    init {
+        // `?.`: unit tests construct the ViewModel with a mocked Application (null resolver).
+        application.contentResolver?.registerContentObserver(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, libraryObserver
+        )
+    }
+
+    private suspend fun refreshSongsAfterLibraryChange() = loadSongsMutex.withLock {
+        // null = first load or folder reload in progress; that path loads the fresh list itself.
+        val old = _songs.value ?: return@withLock
+        val new = scanSongs()
+        if (new == old) return@withLock
+        _songs.value = new
+        syncPlayerQueue(old, new)
+    }
+
+    /**
+     * Applies the song-list change to the player queue in place (remove deleted, insert added),
+     * so the song that is playing keeps playing. If the deleted song is the current one the
+     * player moves on to the next item by itself.
+     */
+    private fun syncPlayerQueue(old: List<Song>, new: List<Song>) {
+        val p = _player.value ?: return
+        // Queue wasn't built from `old` (still being set up); fetchAndSetupSongs will load `new`.
+        if (p.mediaItemCount != old.size) return
+
+        val newIds = new.mapTo(HashSet()) { it.uri.toString() }
+        for (i in old.indices.reversed()) {
+            if (old[i].uri.toString() !in newIds) p.removeMediaItem(i)
+        }
+        val oldIds = old.mapTo(HashSet()) { it.uri.toString() }
+        new.forEachIndexed { i, song ->
+            if (song.uri.toString() !in oldIds) p.addMediaItem(i, song.toMediaItem())
+        }
+
+        val newItems = new.map { it.toMediaItem() }
+        _mediaItems.value = newItems
+        // Safety net: if the queue order still differs from the list (tapping a song seeks by
+        // list index), rebuild it, keeping the current song and position when it still exists.
+        val queueIds = List(p.mediaItemCount) { p.getMediaItemAt(it).mediaId }
+        if (queueIds != newItems.map { it.mediaId }) {
+            val currentIndex = newItems.indexOfFirst { it.mediaId == p.currentMediaItem?.mediaId }
+            if (currentIndex >= 0) p.setMediaItems(newItems, currentIndex, p.currentPosition)
+            else p.setMediaItems(newItems)
         }
     }
 
@@ -409,6 +486,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     public override fun onCleared() {
+        getApplication<Application>().contentResolver?.unregisterContentObserver(libraryObserver)
         saveCurrentSongStatus()
         // releaseFuture also covers a controller that is still connecting.
         controllerFuture?.let { MediaController.releaseFuture(it) }

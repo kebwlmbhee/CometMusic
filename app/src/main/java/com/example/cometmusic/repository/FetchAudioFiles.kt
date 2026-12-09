@@ -87,7 +87,9 @@ object FetchAudioFiles {
             selectionArgs = arrayOf("$removeColonPath/%")
         }
         // order
-        val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+        // _ID breaks ties (files copied in the same second) so every scan returns the same order;
+        // PlayerViewModel.syncPlayerQueue relies on that to patch the queue in place.
+        val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC, ${MediaStore.Audio.Media._ID} DESC"
 
         // get the songs
         try {

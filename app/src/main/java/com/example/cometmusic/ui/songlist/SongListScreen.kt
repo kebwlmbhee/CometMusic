@@ -92,8 +92,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.example.cometmusic.ui.toMediaItem
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -568,12 +568,7 @@ private fun fetchAndSetupSongs(
     val songs = playerViewModel.songsFlow.value ?: return@launch
     val savedIndex = playerViewModel.getSavedMediaItemIndex()
 
-    val mediaItems = songs.map { song ->
-        MediaItem.Builder()
-            .setMediaId(song.uri.toString())
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(song.title).build())
-            .build()
-    }
+    val mediaItems = songs.map { it.toMediaItem() }
 
     // forceSetMediaItems is true on folder changes: clearMediaItems() is async (IPC) so
     // isPlayerExistMediaItem() may still return true even after clearPlayer() was called.
