@@ -196,6 +196,7 @@ fun PlayerScreen(
                 model = currentSongArtworkUrl,
                 contentDescription = context.getString(R.string.song_artwork),
                 contentScale = ContentScale.Fit,
+                placeholder = painterResource(R.drawable.ic_music_artwork),
                 error = painterResource(R.drawable.ic_music_artwork),
                 modifier = Modifier.fillMaxSize().padding(4.dp)
             )
