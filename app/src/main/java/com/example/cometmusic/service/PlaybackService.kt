@@ -244,14 +244,14 @@ class PlaybackService : MediaSessionService() {
             player.pause()
             player.stop()
             saveCurrentSongStatus()
-            val intent = Intent(MainActivity.REQUEST_CLOSE_MAIN_ACTIVITY_ACTION)
+            val intent = Intent(MainActivity.REQUEST_CLOSE_MAIN_ACTIVITY_ACTION).setPackage(packageName)
 
             sendBroadcast(intent)
             stopSelf()
         }
 
         fun changeModeActionBroadcast(mode: Int) {
-            val intent = Intent(MainActivity.REQUEST_CHANGE_PLAYER_MODE_ACTION)
+            val intent = Intent(MainActivity.REQUEST_CHANGE_PLAYER_MODE_ACTION).setPackage(packageName)
             intent.putExtra(MainActivity.CHANGE_PLAYER_MODE_KEY, mode)
             sendBroadcast(intent)
         }
