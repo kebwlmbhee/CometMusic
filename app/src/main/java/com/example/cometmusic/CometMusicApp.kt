@@ -1,6 +1,7 @@
 package com.example.cometmusic
 
 import android.app.Application
+import android.content.ContentUris
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.provider.MediaStore
@@ -13,6 +14,9 @@ import coil.fetch.Fetcher
 import coil.request.Options
 import coil.size.pxOrElse
 import com.example.cometmusic.repository.FetchAudioFiles
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 class CometMusicApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
@@ -27,6 +31,13 @@ class CometMusicApp : Application(), ImageLoaderFactory {
 }
 
 /**
+ * Song ids whose file has no embedded cover. MediaProvider does not remember these misses, and
+ * each one re-reads the file (10-100 ms on an SD card), so skip them until the next rescan.
+ * Memory only; FetchAudioFiles.fetchSongs clears it so a newly added cover shows up.
+ */
+internal val songsWithoutArtwork: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
+/**
  * Loads the cover embedded in a song file via ContentResolver.loadThumbnail, for song URIs
  * like content://media/external/audio/media/<id>. Replaces the deprecated
  * content://media/external/audio/albumart/<albumId> URI, which also gave every song in an
@@ -36,7 +47,14 @@ private class AudioArtworkFetcher(private val uri: Uri, private val options: Opt
     override suspend fun fetch(): FetchResult {
         val w = options.size.width.pxOrElse { DEFAULT_SIZE }
         val h = options.size.height.pxOrElse { DEFAULT_SIZE }
-        val bitmap = options.context.contentResolver.loadThumbnail(uri, android.util.Size(w, h), null)
+        val id = ContentUris.parseId(uri)
+        if (id in songsWithoutArtwork) throw FileNotFoundException("No artwork: $uri")
+        val bitmap = try {
+            options.context.contentResolver.loadThumbnail(uri, android.util.Size(w, h), null)
+        } catch (e: IOException) {
+            songsWithoutArtwork += id
+            throw e
+        }
         return DrawableResult(
             drawable = BitmapDrawable(options.context.resources, bitmap),
             isSampled = true,

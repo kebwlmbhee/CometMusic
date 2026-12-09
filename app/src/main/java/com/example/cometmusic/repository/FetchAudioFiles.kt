@@ -11,6 +11,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.net.toUri
 import com.example.cometmusic.data.SharedData
+import com.example.cometmusic.songsWithoutArtwork
 import com.example.cometmusic.model.Song
 import java.text.Collator
 import java.util.Locale
@@ -44,6 +45,8 @@ object FetchAudioFiles {
         _savedMediaItemIndex = -1
 
         _songs.clear()
+        // A rescan follows library changes (e.g. a tag edit), so let covers be checked again.
+        songsWithoutArtwork.clear()
 
         val selectedFolderUri: Uri? = sharedData.chooseDir?.toUri()
         val targetMediaId = sharedData.songMediaId
