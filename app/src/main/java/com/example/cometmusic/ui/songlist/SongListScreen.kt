@@ -266,7 +266,7 @@ fun SongListScreen(
             )
             val uriString = uri.toString()
             if (uriString == sharedData.chooseDir) {
-                Toast.makeText(context, R.string.same_as_the_current_main_music_folder, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.same_as_current_music_folder, Toast.LENGTH_SHORT).show()
             } else {
                 sharedData.chooseDir = uriString
                 reloadFolder(playerViewModel, sharedData)
@@ -328,7 +328,7 @@ fun SongListScreen(
                         }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text(context.getString(R.string.choose_main_music_folder)) },
+                                text = { Text(context.getString(R.string.choose_music_folder)) },
                                 leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
@@ -336,11 +336,18 @@ fun SongListScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text(context.getString(R.string.reset_main_music_folder)) },
+                                text = { Text(context.getString(R.string.show_all_music)) },
                                 leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
-                                    reloadFolder(playerViewModel, sharedData)
+                                    // Same as the old Java reloadAll(null): clear the chosen folder
+                                    // so the scan covers all music again.
+                                    if (sharedData.chooseDir == null) {
+                                        Toast.makeText(context, R.string.already_showing_all_music, Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        sharedData.chooseDir = null
+                                        reloadFolder(playerViewModel, sharedData)
+                                    }
                                 }
                             )
                         }

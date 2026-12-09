@@ -1,8 +1,8 @@
 <resources>
     <string name="app_name">CometMusic</string>
     <string name="choose_directory">Choose Directory</string>
-    <string name="choose_main_music_folder">Choose Main Music Folder</string>
-    <string name="reset_main_music_folder">Reset Main Music Folder</string>
+    <string name="choose_music_folder">Choose Music Folder</string>
+    <string name="show_all_music">Show All Music</string>
     <string name="song_artwork">Song Artwork</string>
     <string name="click_double_back_message">Press Back Again to Leave</string>
     <string name="PlayOrPause">Play or Pause</string>
@@ -15,7 +15,8 @@
     <string name="repeat_one">repeat one</string>
     <string name="can_not_find_current_second">Can not find current second</string>
     <string name="placeHolder_current_playing_song">Current Playing Song</string>
-    <string name="same_as_the_current_main_music_folder">Same as the current main music folder</string>
+    <string name="same_as_current_music_folder">Same as the current music folder</string>
+    <string name="already_showing_all_music">Already showing all music</string>
     <string name="toolbar_search">Search</string>
     <string name="toolbar_more">More</string>
     <string name="Tiramisu_or_above_permission_message_1">1. Allow to read and write Media.</string>

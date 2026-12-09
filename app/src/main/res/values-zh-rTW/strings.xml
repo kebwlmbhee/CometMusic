@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">CometMusic</string>
     <string name="choose_directory">選擇資料夾</string>
-    <string name="choose_main_music_folder">選擇主音樂資料夾</string>
-    <string name="reset_main_music_folder">重置主音樂資料夾</string>
+    <string name="choose_music_folder">選擇音樂資料夾</string>
+    <string name="show_all_music">還原為全部音樂</string>
     <string name="song_artwork">歌曲封面</string>
     <string name="click_double_back_message">再點一次返回鍵退出</string>
     <string name="PlayOrPause">播放或暫停</string>
@@ -18,7 +18,8 @@
     <string name="placeHolder_current_playing_song">當前播放歌曲</string>
     <string name="toolbar_search">搜尋</string>
     <string name="toolbar_more">更多</string>
-    <string name="same_as_the_current_main_music_folder">與當前主音樂資料夾相同</string>
+    <string name="same_as_current_music_folder">與目前的音樂資料夾相同</string>
+    <string name="already_showing_all_music">目前已顯示全部音樂</string>
     <string name="Tiramisu_or_above_permission_message_1">1. 允許讀取和寫入媒體</string>
     <string name="Tiramisu_or_above_permission_message_2">2. 允許讀取圖片</string>
     <string name="less_than_Tiramisu_permission_message">允許讀取與寫入媒體與圖片</string>
