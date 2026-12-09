@@ -360,7 +360,12 @@ fun SongListScreen(
                 LazyColumnWithFastScroll(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    popupTextProvider = { index -> displayedSongs.getOrNull(index)?.title ?: "" }
+                    popupTextProvider = { index ->
+                        // Same as the old Java fast scroller: "position / total", showing total once the last song is visible.
+                        val total = displayedSongs.size
+                        val atBottom = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == total - 1
+                        "${if (atBottom) total else index + 1} / $total"
+                    }
                 ) {
                     itemsIndexed(displayedSongs, key = { _, song -> song.id }) { _, song ->
                         val isCurrent = currentMediaId == song.uri?.toString()
